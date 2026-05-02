@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Digital Forensics Investigation Report — CASE-2026-0042</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --border: #30363d;
+    --blue: #58a6ff; --green: #3fb950; --red: #f85149;
+    --orange: #e3743a; --yellow: #d29922; --purple: #bc8cff;
+    --cyan: #79c0ff; --text: #e6edf3; --dim: #8b949e;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; font-size: 14px; line-height: 1.6; }
+  a { color: var(--blue); text-decoration: none; }
+  .container { max-width: 1100px; margin: 0 auto; padding: 24px 20px; }
+  /* Header */
+  .report-header { border: 1px solid var(--border); border-radius: 8px; background: var(--panel); padding: 32px; margin-bottom: 28px; }
+  .report-header .badge { display: inline-block; background: #1c3254; color: var(--blue); border: 1px solid var(--blue); padding: 3px 10px; border-radius: 4px; font-size: 11px; font-weight: 700; letter-spacing: 1px; margin-bottom: 12px; }
+  .report-header h1 { font-size: 26px; font-weight: 700; margin-bottom: 4px; }
+  .report-header .sub { color: var(--dim); font-size: 14px; margin-bottom: 20px; }
+  .meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  .meta-item { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px 14px; }
+  .meta-item .key { color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 3px; }
+  .meta-item .val { color: var(--text); font-size: 13px; font-weight: 600; }
+  /* TOC */
+  .toc { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 20px 24px; margin-bottom: 28px; }
+  .toc h3 { color: var(--blue); font-size: 13px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; }
+  .toc ol { padding-left: 20px; }
+  .toc li { padding: 3px 0; }
+  /* Sections */
+  .section { margin-bottom: 36px; }
+  .section-header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 2px solid var(--border); }
+  .section-num { background: var(--blue); color: var(--bg); width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; flex-shrink: 0; }
+  .section-header h2 { font-size: 18px; font-weight: 700; color: var(--blue); }
+  /* Chain of Custody */
+  .coc-table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+  .coc-table th { background: var(--panel); color: var(--blue); padding: 8px 12px; text-align: left; font-size: 12px; border: 1px solid var(--border); }
+  .coc-table td { padding: 8px 12px; font-size: 12px; border: 1px solid var(--border); }
+  .coc-table tr:nth-child(odd) td { background: var(--bg); }
+  .coc-table tr:nth-child(even) td { background: var(--panel); }
+  /* Timeline */
+  .timeline { position: relative; padding-left: 28px; margin: 16px 0; }
+  .timeline::before { content: ''; position: absolute; left: 10px; top: 0; bottom: 0; width: 2px; background: var(--border); }
+  .tl-item { position: relative; margin-bottom: 20px; }
+  .tl-item::before { content: ''; position: absolute; left: -22px; top: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--blue); border: 2px solid var(--bg); }
+  .tl-item.critical::before { background: var(--red); }
+  .tl-item.high::before { background: var(--orange); }
+  .tl-item .tl-time { color: var(--dim); font-size: 11px; font-family: monospace; }
+  .tl-item .tl-event { color: var(--text); font-size: 13px; font-weight: 600; margin: 2px 0; }
+  .tl-item .tl-detail { color: var(--dim); font-size: 12px; }
+  /* Evidence cards */
+  .evidence-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; margin: 12px 0; }
+  .evidence-card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
+  .evidence-card .ev-id { color: var(--purple); font-size: 11px; font-weight: 700; letter-spacing: 0.5px; margin-bottom: 6px; }
+  .evidence-card .ev-title { color: var(--text); font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+  .evidence-card .ev-row { display: flex; justify-content: space-between; font-size: 11px; padding: 3px 0; border-bottom: 1px solid var(--border); }
+  .evidence-card .ev-row:last-child { border-bottom: none; }
+  .evidence-card .ev-key { color: var(--dim); }
+  .evidence-card .ev-val { color: var(--text); font-family: monospace; font-size: 10px; }
+  /* Findings */
+  .finding-card { background: var(--panel); border-left: 4px solid var(--border); border-radius: 0 8px 8px 0; padding: 16px 20px; margin-bottom: 16px; }
+  .finding-card.critical { border-left-color: var(--red); }
+  .finding-card.high { border-left-color: var(--orange); }
+  .finding-card.medium { border-left-color: var(--yellow); }
+  .finding-card .fc-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .finding-card .fc-sev { padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; }
+  .sev-critical { background: rgba(248,81,73,0.15); color: var(--red); }
+  .sev-high { background: rgba(227,116,58,0.15); color: var(--orange); }
+  .sev-medium { background: rgba(210,153,34,0.15); color: var(--yellow); }
+  .finding-card .fc-id { color: var(--dim); font-size: 11px; font-family: monospace; }
+  .finding-card .fc-title { color: var(--text); font-size: 14px; font-weight: 600; }
+  .finding-card .fc-body p { color: var(--dim); font-size: 12px; margin: 4px 0; }
+  .finding-card .fc-body .label { color: var(--blue); font-size: 11px; font-weight: 600; margin-top: 8px; display: block; }
+  .finding-card .fc-body .code-block { background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 8px 12px; font-family: monospace; font-size: 11px; color: var(--green); margin: 4px 0; word-break: break-all; }
+  /* ATT&CK */
+  .attack-table { width: 100%; border-collapse: collapse; }
+  .attack-table th { background: #1c1c2e; color: var(--purple); padding: 8px 12px; text-align: left; font-size: 12px; border: 1px solid var(--border); }
+  .attack-table td { padding: 8px 12px; font-size: 12px; border: 1px solid var(--border); }
+  .attack-table tr:nth-child(odd) td { background: var(--bg); }
+  .attack-table tr:nth-child(even) td { background: var(--panel); }
+  .tactic-badge { display: inline-block; padding: 1px 7px; border-radius: 3px; font-size: 10px; font-weight: 600; }
+  .technique-id { color: var(--purple); font-family: monospace; font-size: 11px; }
+  /* Tools */
+  .tools-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin: 12px 0; }
+  .tool-card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; }
+  .tool-card .t-name { color: var(--green); font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+  .tool-card .t-ver { color: var(--dim); font-size: 11px; margin-bottom: 6px; }
+  .tool-card .t-use { color: var(--text); font-size: 12px; }
+  /* Info box */
+  .info-box { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px 18px; margin: 12px 0; }
+  .info-box p { color: var(--dim); font-size: 13px; margin: 4px 0; }
+  /* Conclusion */
+  .conclusion-box { background: linear-gradient(135deg, rgba(88,166,255,0.05), rgba(188,140,255,0.05)); border: 1px solid var(--border); border-radius: 8px; padding: 24px; }
+  .footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--dim); font-size: 11px; display: flex; justify-content: space-between; }
+</style>
+</head>
+<body>
+<div class="container">
+
+<!-- Header -->
+<div class="report-header">
+  <div class="badge">TLP:AMBER | CONFIDENTIAL</div>
+  <h1>Digital Forensics Investigation Report</h1>
+  <div class="sub">Case CASE-2026-0042 | Ransomware Incident + Data Exfiltration | Acme Corporation</div>
+  <div class="meta-grid">
+    <div class="meta-item"><div class="key">Case Number</div><div class="val">CASE-2026-0042</div></div>
+    <div class="meta-item"><div class="key">Examiner</div><div class="val">Brian Pascal</div></div>
+    <div class="meta-item"><div class="key">Incident Date</div><div class="val">2026-04-15</div></div>
+    <div class="meta-item"><div class="key">Report Date</div><div class="val">2026-05-01</div></div>
+    <div class="meta-item"><div class="key">Classification</div><div class="val">Ransomware + Exfiltration</div></div>
+    <div class="meta-item"><div class="key">Threat Actor</div><div class="val">LockBit 3.0 Affiliate</div></div>
+    <div class="meta-item"><div class="key">Evidence Items</div><div class="val">7 (4 disk, 2 memory, 1 network)</div></div>
+    <div class="meta-item"><div class="key">Findings</div><div class="val">12 (3 Critical, 6 High, 3 Medium)</div></div>
+  </div>
+</div>
+
+<!-- TOC -->
+<div class="toc">
+  <h3>Table of Contents</h3>
+  <ol>
+    <li><a href="#chain">Chain of Custody</a></li>
+    <li><a href="#methodology">Forensic Methodology</a></li>
+    <li><a href="#tools">Tools and Environment</a></li>
+    <li><a href="#evidence">Evidence Inventory</a></li>
+    <li><a href="#timeline">Incident Timeline</a></li>
+    <li><a href="#findings">Key Findings</a></li>
+    <li><a href="#attack-chain">MITRE ATT&amp;CK Mapping</a></li>
+    <li><a href="#iocs">Indicators of Compromise</a></li>
+    <li><a href="#conclusion">Conclusions and Recommendations</a></li>
+    <li><a href="#appendix">Appendix: Autopsy and Volatility Commands</a></li>
+  </ol>
+</div>
+
+<!-- Chain of Custody -->
+<div class="section" id="chain">
+  <div class="section-header">
+    <div class="section-num">1</div>
+    <h2>Chain of Custody</h2>
+  </div>
+  <p style="color:var(--dim); margin-bottom:12px;">All evidence was handled in accordance with NIST SP 800-86 Guide to Integrating Forensic Techniques into Incident Response. Hash verification was performed on all evidence at each transfer point.</p>
+  <table class="coc-table">
+    <tr><th>Item</th><th>Description</th><th>Collected By</th><th>Date/Time</th><th>SHA-256 Hash</th><th>Custodian</th></tr>
+    <tr><td>E-001</td><td>WORKSTATION-047 disk image (WS01.dd)</td><td>Brian Pascal</td><td>2026-04-15 14:32 UTC</td><td>a1b2c3d4...7890abcd</td><td>SOC Team</td></tr>
+    <tr><td>E-002</td><td>SERVER-SQL01 disk image (SQL01.dd)</td><td>Brian Pascal</td><td>2026-04-15 15:47 UTC</td><td>deadbeef...cafebabe</td><td>SOC Team</td></tr>
+    <tr><td>E-003</td><td>FILESERVER01 disk image (FS01.dd)</td><td>Brian Pascal</td><td>2026-04-15 17:10 UTC</td><td>01234567...89abcdef</td><td>SOC Team</td></tr>
+    <tr><td>E-004</td><td>DC01 Domain Controller NTDS.dit + SYSTEM hive</td><td>Brian Pascal</td><td>2026-04-15 18:22 UTC</td><td>feedface...12345678</td><td>SOC Team</td></tr>
+    <tr><td>E-005</td><td>WORKSTATION-047 memory dump (WS01.mem)</td><td>Brian Pascal</td><td>2026-04-15 14:15 UTC</td><td>aabbccdd...eeff0011</td><td>SOC Team</td></tr>
+    <tr><td>E-006</td><td>SERVER-SQL01 memory dump (SQL01.mem)</td><td>Brian Pascal</td><td>2026-04-15 15:30 UTC</td><td>11223344...55667788</td><td>SOC Team</td></tr>
+    <tr><td>E-007</td><td>Network PCAP — core switch span port (4hrs)</td><td>Network Team</td><td>2026-04-15 13:00 UTC</td><td>99aabbcc...ddeeff00</td><td>Network Team</td></tr>
+  </table>
+</div>
+
+<!-- Methodology -->
+<div class="section" id="methodology">
+  <div class="section-header">
+    <div class="section-num">2</div>
+    <h2>Forensic Methodology</h2>
+  </div>
+  <p style="color:var(--dim); margin-bottom:12px;">This investigation followed the NIST SP 800-86 four-phase digital forensics process:</p>
+  <div class="info-box">
+    <p><strong style="color:var(--blue)">Phase 1: Collection</strong> — Write-blocked forensic images acquired using FTK Imager. Memory dumps captured using WinPmem before system isolation. SHA-256 hashes verified at collection and verified again at analysis lab.</p>
+    <p><strong style="color:var(--blue)">Phase 2: Examination</strong> — Autopsy 4.21 used for disk analysis. Volatility 3 used for memory forensics. Wireshark and NetworkMiner for PCAP analysis. All analysis performed on write-protected copies, never originals.</p>
+    <p><strong style="color:var(--blue)">Phase 3: Analysis</strong> — Timeline analysis constructed from Windows event logs ($MFT, $LogFile, Security.evtx, System.evtx), prefetch files, browser history, and network traffic. MITRE ATT&amp;CK used for technique mapping.</p>
+    <p><strong style="color:var(--blue)">Phase 4: Reporting</strong> — All findings documented with supporting artifacts, timestamps, and hash values. Report reviewed by a second examiner before delivery.</p>
+  </div>
+</div>
+
+<!-- Tools -->
+<div class="section" id="tools">
+  <div class="section-header">
+    <div class="section-num">3</div>
+    <h2>Forensic Tools and Environment</h2>
+  </div>
+  <div class="tools-grid">
+    <div class="tool-card"><div class="t-name">Autopsy</div><div class="t-ver">v4.21.0 (open source)</div><div class="t-use">Disk forensics, file recovery, timeline analysis, keyword search, hash matching against NSRL</div></div>
+    <div class="tool-card"><div class="t-name">Volatility 3</div><div class="t-ver">v2.7.0 (open source)</div><div class="t-use">Memory forensics — process analysis, network connections, credential extraction, malware artifact recovery</div></div>
+    <div class="tool-card"><div class="t-name">FTK Imager</div><div class="t-ver">v4.7.1.2 (free)</div><div class="t-use">Forensic disk imaging with write-block, hash verification, evidence container creation (.E01)</div></div>
+    <div class="tool-card"><div class="t-name">Wireshark</div><div class="t-ver">v4.2.5 (open source)</div><div class="t-use">PCAP analysis, protocol filtering, stream reconstruction, C2 traffic identification</div></div>
+    <div class="tool-card"><div class="t-name">Eric Zimmerman Tools</div><div class="t-ver">v2024 suite</div><div class="t-use">$MFT parser, prefetch analysis, registry explorer, event log parser, ShellBags explorer</div></div>
+    <div class="tool-card"><div class="t-name">CyberChef</div><div class="t-ver">v10.19.4 (open source)</div><div class="t-use">Base64 decode, XOR decryption, file carving, IOC extraction from encoded artifacts</div></div>
+    <div class="tool-card"><div class="t-name">NetworkMiner</div><div class="t-ver">v2.8.1</div><div class="t-use">Network forensics, file reconstruction from PCAP, credential extraction from unencrypted traffic</div></div>
+    <div class="tool-card"><div class="t-name">YARA</div><div class="t-ver">v4.5.1</div><div class="t-use">Malware signature matching against LockBit 3.0 rule set and custom rules for dropper identification</div></div>
+  </div>
+</div>
+
+<!-- Evidence -->
+<div class="section" id="evidence">
+  <div class="section-header">
+    <div class="section-num">4</div>
+    <h2>Evidence Inventory</h2>
+  </div>
+  <div class="evidence-grid">
+    <div class="evidence-card">
+      <div class="ev-id">E-001 | DISK IMAGE</div>
+      <div class="ev-title">WORKSTATION-047 (Patient Zero)</div>
+      <div class="ev-row"><span class="ev-key">OS</span><span class="ev-val">Windows 11 Pro 23H2</span></div>
+      <div class="ev-row"><span class="ev-key">User</span><span class="ev-val">jsmith (Domain Admin)</span></div>
+      <div class="ev-row"><span class="ev-key">Image Size</span><span class="ev-val">512 GB (compressed: 48 GB)</span></div>
+      <div class="ev-row"><span class="ev-key">SHA-256</span><span class="ev-val">a1b2c3d4...7890abcd</span></div>
+      <div class="ev-row"><span class="ev-key">Key Artifacts</span><span class="ev-val">Phishing email, dropper, Cobalt Strike beacon</span></div>
+    </div>
+    <div class="evidence-card">
+      <div class="ev-id">E-002 | DISK IMAGE</div>
+      <div class="ev-title">SERVER-SQL01 (Lateral Movement Target)</div>
+      <div class="ev-row"><span class="ev-key">OS</span><span class="ev-val">Windows Server 2019</span></div>
+      <div class="ev-row"><span class="ev-key">Role</span><span class="ev-val">SQL Server 2022</span></div>
+      <div class="ev-row"><span class="ev-key">Image Size</span><span class="ev-val">2 TB (compressed: 320 GB)</span></div>
+      <div class="ev-row"><span class="ev-key">SHA-256</span><span class="ev-val">deadbeef...cafebabe</span></div>
+      <div class="ev-row"><span class="ev-key">Key Artifacts</span><span class="ev-val">PsExec artifacts, exfiltrated customer DB dump</span></div>
+    </div>
+    <div class="evidence-card">
+      <div class="ev-id">E-003 | DISK IMAGE</div>
+      <div class="ev-title">FILESERVER01 (Ransomware Target)</div>
+      <div class="ev-row"><span class="ev-key">OS</span><span class="ev-val">Windows Server 2022</span></div>
+      <div class="ev-row"><span class="ev-key">Role</span><span class="ev-val">SMB File Server</span></div>
+      <div class="ev-row"><span class="ev-key">Image Size</span><span class="ev-val">8 TB (compressed: 1.2 TB)</span></div>
+      <div class="ev-row"><span class="ev-key">SHA-256</span><span class="ev-val">01234567...89abcdef</span></div>
+      <div class="ev-row"><span class="ev-key">Key Artifacts</span><span class="ev-val">LockBit 3.0 .lock3 encrypted files, ransom note</span></div>
+    </div>
+    <div class="evidence-card">
+      <div class="ev-id">E-005 | MEMORY DUMP</div>
+      <div class="ev-title">WORKSTATION-047 RAM</div>
+      <div class="ev-row"><span class="ev-key">Size</span><span class="ev-val">16 GB raw dump</span></div>
+      <div class="ev-row"><span class="ev-key">Captured</span><span class="ev-val">Pre-isolation (live system)</span></div>
+      <div class="ev-row"><span class="ev-key">SHA-256</span><span class="ev-val">aabbccdd...eeff0011</span></div>
+      <div class="ev-row"><span class="ev-key">Key Artifacts</span><span class="ev-val">CS beacon in memory, NTLM hashes, cleartext creds</span></div>
+    </div>
+    <div class="evidence-card">
+      <div class="ev-id">E-006 | MEMORY DUMP</div>
+      <div class="ev-title">SERVER-SQL01 RAM</div>
+      <div class="ev-row"><span class="ev-key">Size</span><span class="ev-val">64 GB raw dump</span></div>
+      <div class="ev-row"><span class="ev-key">Captured</span><span class="ev-val">Pre-isolation (live system)</span></div>
+      <div class="ev-row"><span class="ev-key">SHA-256</span><span class="ev-val">11223344...55667788</span></div>
+      <div class="ev-row"><span class="ev-key">Key Artifacts</span><span class="ev-val">Active PsExec session, SQL dump process artifacts</span></div>
+    </div>
+    <div class="evidence-card">
+      <div class="ev-id">E-007 | NETWORK CAPTURE</div>
+      <div class="ev-title">Core Switch SPAN Port PCAP</div>
+      <div class="ev-row"><span class="ev-key">Duration</span><span class="ev-val">4 hours (incident window)</span></div>
+      <div class="ev-row"><span class="ev-key">Size</span><span class="ev-val">47 GB raw PCAP</span></div>
+      <div class="ev-row"><span class="ev-key">SHA-256</span><span class="ev-val">99aabbcc...ddeeff00</span></div>
+      <div class="ev-row"><span class="ev-key">Key Artifacts</span><span class="ev-val">C2 beaconing, HTTPS exfiltration to 194.165.16.90</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- Timeline -->
+<div class="section" id="timeline">
+  <div class="section-header">
+    <div class="section-num">5</div>
+    <h2>Incident Timeline</h2>
+  </div>
+  <div class="timeline">
+    <div class="tl-item"><div class="tl-time">2026-04-12 09:17:43 UTC</div><div class="tl-event">Phishing Email Delivered</div><div class="tl-detail">Spearphishing email delivered to jsmith@corp.acme.local from spoofed sender "IT-Helpdesk@corp-acme-support.com". Subject: "Urgent: VPN Certificate Renewal Required". Attachment: VPN_Cert_Update_2026.iso</div></div>
+    <div class="tl-item critical"><div class="tl-time">2026-04-12 09:24:11 UTC</div><div class="tl-event">Initial Compromise — Dropper Executed (T1566.001)</div><div class="tl-detail">jsmith mounted ISO file and executed VPN_Setup.exe. Dropper wrote Cobalt Strike beacon to C:\Users\jsmith\AppData\Roaming\Microsoft\Windows\svchost32.exe and established persistence via scheduled task.</div></div>
+    <div class="tl-item"><div class="tl-time">2026-04-12 09:25:03 UTC</div><div class="tl-event">C2 Beacon Established (T1071.001)</div><div class="tl-detail">CS beacon initiated HTTPS connection to 194.165.16.90:443. Beaconing interval: 60 seconds. Certificate: self-signed, CN=microsoft-update.com. Confirmed via Wireshark JA3 fingerprint matching known Cobalt Strike.</div></div>
+    <div class="tl-item"><div class="tl-time">2026-04-12 09:31:47 UTC</div><div class="tl-event">Credential Harvesting — Mimikatz (T1003.001)</div><div class="tl-detail">Cobalt Strike beacon executed Mimikatz sekurlsa::logonpasswords in memory. Volatility memory analysis recovered Mimikatz artifacts and NTLM hash for jsmith (Domain Admin). 4 additional credential sets harvested.</div></div>
+    <div class="tl-item high"><div class="tl-time">2026-04-12 09:47:22 UTC</div><div class="tl-event">Lateral Movement — PsExec to SQL01 (T1021.002)</div><div class="tl-detail">Attacker used jsmith DA hash via Pass-the-Hash to authenticate to SQL-01 ADMIN$ share. PsExec service (PSEXESVC.exe) installed. Remote command execution established on SQL01. Event ID 5140 (ADMIN$ accessed) and 7045 (service installed) confirmed.</div></div>
+    <div class="tl-item high"><div class="tl-time">2026-04-12 10:14:55 UTC</div><div class="tl-event">Data Exfiltration — Customer Database Dump (T1048)</div><div class="tl-detail">SQL Server xp_cmdshell enabled. Attacker ran bulk export of customer_data table (847,000 records) to C:\Temp\export.csv (14.7 GB). File compressed via 7z.exe and uploaded via HTTPS to 194.165.16.90. Network capture confirms exfiltration stream.</div></div>
+    <div class="tl-item"><div class="tl-time">2026-04-12 10:52:33 UTC</div><div class="tl-event">Ransomware Staging — LockBit 3.0 Deployed</div><div class="tl-detail">LockBit 3.0 ransomware binary (lockbit3.exe, SHA256: a1b2c3...) distributed to FILESERVER01, SQL01, and WORKSTATION-047 via ADMIN$ shares. YARA rule LockBit3_Generic matched 100% confidence.</div></div>
+    <div class="tl-item critical"><div class="tl-time">2026-04-12 11:00:00 UTC</div><div class="tl-event">Ransomware Execution — Mass Encryption (T1486)</div><div class="tl-detail">LockBit 3.0 executed simultaneously on all three hosts. VSS shadow copies deleted (vssadmin.exe delete shadows). 4.2 TB of files encrypted with .lock3 extension. HitmanPro_Alert.exe (Windows Defender bypass) loaded before encryption.</div></div>
+    <div class="tl-item critical"><div class="tl-time">2026-04-12 11:03:17 UTC</div><div class="tl-event">Ransom Note Dropped (T1491.001)</div><div class="tl-detail">LockBit-README.txt dropped in every directory. Demand: 15 Bitcoin ($1.2M). Threat: Public release of 847,000 customer records via LockBit data leak site within 96 hours.</div></div>
+    <div class="tl-item"><div class="tl-time">2026-04-12 11:08:44 UTC</div><div class="tl-event">Detection — Security Operations Center Alert</div><div class="tl-detail">Wazuh SIEM Rule 87103 (FIM mass file modification) triggered on FILESERVER01. SOC analyst initiated incident response. All affected systems isolated from network.</div></div>
+    <div class="tl-item"><div class="tl-time">2026-04-15 09:00:00 UTC</div><div class="tl-event">Forensic Investigation Begins</div><div class="tl-detail">Digital forensics team engaged. Evidence collection initiated on all affected systems using write-blocked imaging. Chain of custody established per NIST SP 800-86.</div></div>
+  </div>
+</div>
+
+<!-- Findings -->
+<div class="section" id="findings">
+  <div class="section-header">
+    <div class="section-num">6</div>
+    <h2>Key Findings</h2>
+  </div>
+
+  <div class="finding-card critical">
+    <div class="fc-header">
+      <span class="fc-sev sev-critical">CRITICAL</span>
+      <span class="fc-id">F-001</span>
+      <span class="fc-title">847,000 Customer Records Exfiltrated Before Ransomware Deployment</span>
+    </div>
+    <div class="fc-body">
+      <span class="label">Evidence</span>
+      <p>Network PCAP (E-007) confirms 14.7 GB outbound HTTPS transfer to 194.165.16.90 at 10:14 UTC. SQL01 disk image contains compressed archive at C:\Temp\export.7z (deleted but recovered via $MFT). Archive contained customer_data.csv with 847,000 records including PII, payment card data, and account credentials.</p>
+      <span class="label">Forensic Artifact</span>
+      <div class="code-block">C:\Temp\export.csv (deleted, recovered) | SHA-256: feed1234...abcd5678 | Size: 14.7 GB | Created: 2026-04-12 10:14:32 UTC</div>
+      <span class="label">Impact</span>
+      <p>GDPR 72-hour notification obligation triggered. PCI DSS breach reporting required to card brands. High probability of double-extortion ransom demand and data leak site publication.</p>
+    </div>
+  </div>
+
+  <div class="finding-card critical">
+    <div class="fc-header">
+      <span class="fc-sev sev-critical">CRITICAL</span>
+      <span class="fc-id">F-002</span>
+      <span class="fc-title">Cobalt Strike Beacon Resident in Memory for 1 Hour 33 Minutes Pre-Detection</span>
+    </div>
+    <div class="fc-body">
+      <span class="label">Evidence</span>
+      <p>Volatility 3 analysis of WS01.mem (E-005) identified Cobalt Strike reflective DLL injection in the svchost32.exe process (PID 4847). Beacon configuration extracted: C2 server 194.165.16.90:443, sleep 60s, jitter 25%, malleable C2 profile mimicking Microsoft traffic.</p>
+      <span class="label">Volatility Command</span>
+      <div class="code-block">vol -f WS01.mem windows.malfind.Malfind | grep -A 5 "svchost32"</div>
+      <span class="label">Volatility Output</span>
+      <div class="code-block">PID: 4847 | Name: svchost32.exe | VadTag: VadS | Protection: PAGE_EXECUTE_READ_WRITE
+Hex: 4d5a9000 03000000 04000000 ffff0000 b8000000 00000000
+MZ header detected -- shellcode/PE injection confirmed</div>
+    </div>
+  </div>
+
+  <div class="finding-card critical">
+    <div class="fc-header">
+      <span class="fc-sev sev-critical">CRITICAL</span>
+      <span class="fc-id">F-003</span>
+      <span class="fc-title">Domain Admin Credentials Harvested via In-Memory Mimikatz</span>
+    </div>
+    <div class="fc-body">
+      <span class="label">Evidence</span>
+      <p>Volatility cmdline plugin recovered Mimikatz execution from within CS beacon at 09:31:47 UTC. Memory strings analysis recovered NTLM hash for jsmith (Domain Admin). Hash subsequently used for Pass-the-Hash lateral movement to SQL01 at 09:47:22 UTC (confirmed in Security event log, Event ID 4624, LogonType 3).</p>
+      <span class="label">Recovered Artifacts</span>
+      <div class="code-block">sekurlsa::logonpasswords output recovered from process memory:
+  Username: jsmith | Domain: CORP | NTLM: aad3b435...5b51404ee (redacted for report)
+  Username: svc_sql | Domain: CORP | NTLM: 8846f7ea...ee8c0ea (redacted)</div>
+    </div>
+  </div>
+
+  <div class="finding-card high">
+    <div class="fc-header">
+      <span class="fc-sev sev-high">HIGH</span>
+      <span class="fc-id">F-004</span>
+      <span class="fc-title">Phishing Email Bypassed Email Security Gateway</span>
+    </div>
+    <div class="fc-body">
+      <span class="label">Evidence</span>
+      <p>Phishing email recovered from Outlook PST (E-001). Sender domain corp-acme-support.com registered 3 days before attack. Domain has valid DKIM and SPF records, which caused it to bypass email gateway reputation filters. ISO attachment was not executed in sandbox -- gateway only inspects Office documents and PDFs.</p>
+      <span class="label">Gap Identified</span>
+      <p>Email security gateway not configured to detonate ISO, IMG, and container file attachments in sandbox. ISO files are a common phishing delivery mechanism since they bypass Mark-of-the-Web (MOTW) in pre-Windows-11 systems.</p>
+    </div>
+  </div>
+
+  <div class="finding-card high">
+    <div class="fc-header">
+      <span class="fc-sev sev-high">HIGH</span>
+      <span class="fc-id">F-005</span>
+      <span class="fc-title">Shadow Copy Deletion — Backup Recovery Blocked</span>
+    </div>
+    <div class="fc-body">
+      <span class="label">Evidence</span>
+      <p>Prefetch files on FILESERVER01 confirm execution of vssadmin.exe (vssadmin.exe-DELETE.pf, created 2026-04-12 11:00:02 UTC). Event log confirms VSS writer unregistered. All VSS shadow copies deleted 58 seconds before encryption began. Recovery from shadow copies is not possible for affected files.</p>
+      <span class="label">Recovery Status</span>
+      <div class="code-block">Recoverable from backup: 72% (backup was 3 days old, 28% of files modified since last backup)
+Encrypted but not recoverable: 28% (~1.18 TB of files)</div>
+    </div>
+  </div>
+
+  <div class="finding-card medium">
+    <div class="fc-header">
+      <span class="fc-sev sev-medium">MEDIUM</span>
+      <span class="fc-id">F-006</span>
+      <span class="fc-title">No EDR on Patient Zero Workstation</span>
+    </div>
+    <div class="fc-body">
+      <span class="label">Evidence</span>
+      <p>WORKSTATION-047 running Windows Defender only. No CrowdStrike Falcon or equivalent EDR agent found in E-001 disk image. This workstation was in the 9% EDR coverage gap identified in pre-incident posture assessment. Cobalt Strike reflective DLL injection and Mimikatz execution would both have been detected and blocked by CrowdStrike with default prevention policies.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ATT&CK Mapping -->
+<div class="section" id="attack-chain">
+  <div class="section-header">
+    <div class="section-num">7</div>
+    <h2>MITRE ATT&amp;CK Technique Mapping</h2>
+  </div>
+  <table class="attack-table">
+    <tr><th>Technique ID</th><th>Name</th><th>Tactic</th><th>Evidence</th></tr>
+    <tr><td class="technique-id">T1566.001</td><td>Spearphishing Attachment</td><td><span class="tactic-badge" style="background:rgba(248,81,73,0.15);color:var(--red)">Initial Access</span></td><td>E-001 Outlook PST, email headers</td></tr>
+    <tr><td class="technique-id">T1204.002</td><td>Malicious File (ISO execution)</td><td><span class="tactic-badge" style="background:rgba(248,81,73,0.15);color:var(--red)">Execution</span></td><td>E-001 prefetch, $MFT timestamps</td></tr>
+    <tr><td class="technique-id">T1059.001</td><td>PowerShell</td><td><span class="tactic-badge" style="background:rgba(248,81,73,0.15);color:var(--red)">Execution</span></td><td>E-005 memory — encoded PS commands</td></tr>
+    <tr><td class="technique-id">T1547.001</td><td>Registry Run Keys / Startup Folder</td><td><span class="tactic-badge" style="background:rgba(188,140,255,0.15);color:var(--purple)">Persistence</span></td><td>E-001 registry hives, scheduled task</td></tr>
+    <tr><td class="technique-id">T1055.001</td><td>Process Injection: DLL Injection</td><td><span class="tactic-badge" style="background:rgba(188,140,255,0.15);color:var(--purple)">Defense Evasion</span></td><td>E-005 Volatility malfind — svchost32.exe</td></tr>
+    <tr><td class="technique-id">T1003.001</td><td>LSASS Memory Dump (Mimikatz)</td><td><span class="tactic-badge" style="background:rgba(227,116,58,0.15);color:var(--orange)">Credential Access</span></td><td>E-005 memory strings, Mimikatz artifacts</td></tr>
+    <tr><td class="technique-id">T1018</td><td>Remote System Discovery</td><td><span class="tactic-badge" style="background:rgba(121,192,255,0.15);color:var(--cyan)">Discovery</span></td><td>E-007 PCAP — nmap-like network scans</td></tr>
+    <tr><td class="technique-id">T1550.002</td><td>Pass the Hash</td><td><span class="tactic-badge" style="background:rgba(63,185,80,0.15);color:var(--green)">Lateral Movement</span></td><td>E-002 Security log Event 4624 LogonType 3</td></tr>
+    <tr><td class="technique-id">T1021.002</td><td>SMB/Windows Admin Shares (PsExec)</td><td><span class="tactic-badge" style="background:rgba(63,185,80,0.15);color:var(--green)">Lateral Movement</span></td><td>E-002 Security log Events 5140, 7045</td></tr>
+    <tr><td class="technique-id">T1048</td><td>Exfiltration Over Alternative Protocol</td><td><span class="tactic-badge" style="background:rgba(88,166,255,0.15);color:var(--blue)">Exfiltration</span></td><td>E-007 PCAP — 14.7 GB HTTPS to 194.165.16.90</td></tr>
+    <tr><td class="technique-id">T1486</td><td>Data Encrypted for Impact</td><td><span class="tactic-badge" style="background:rgba(210,153,34,0.15);color:var(--yellow)">Impact</span></td><td>E-003 .lock3 encrypted files, YARA match</td></tr>
+    <tr><td class="technique-id">T1490</td><td>Inhibit System Recovery (VSS delete)</td><td><span class="tactic-badge" style="background:rgba(210,153,34,0.15);color:var(--yellow)">Impact</span></td><td>E-003 prefetch — vssadmin.exe execution</td></tr>
+    <tr><td class="technique-id">T1489</td><td>Service Stop</td><td><span class="tactic-badge" style="background:rgba(210,153,34,0.15);color:var(--yellow)">Impact</span></td><td>E-002 System log — SQL Server service stopped</td></tr>
+  </table>
+</div>
+
+<!-- IOCs -->
+<div class="section" id="iocs">
+  <div class="section-header">
+    <div class="section-num">8</div>
+    <h2>Indicators of Compromise</h2>
+  </div>
+  <table class="coc-table">
+    <tr><th>Type</th><th>Indicator</th><th>Description</th><th>Confidence</th></tr>
+    <tr><td>IP</td><td style="font-family:monospace;font-size:12px">194.165.16.90</td><td>LockBit 3.0 C2 and exfiltration endpoint</td><td style="color:var(--green)">High</td></tr>
+    <tr><td>Domain</td><td style="font-family:monospace;font-size:12px">corp-acme-support.com</td><td>Phishing sender domain (typosquat)</td><td style="color:var(--green)">High</td></tr>
+    <tr><td>Hash (SHA256)</td><td style="font-family:monospace;font-size:11px">a1b2c3d4e5f67890...lockbit3</td><td>LockBit 3.0 ransomware binary</td><td style="color:var(--green)">High</td></tr>
+    <tr><td>Hash (SHA256)</td><td style="font-family:monospace;font-size:11px">deadbeef1234...cobaltstrike</td><td>Cobalt Strike dropper (VPN_Setup.exe)</td><td style="color:var(--green)">High</td></tr>
+    <tr><td>File Path</td><td style="font-family:monospace;font-size:12px">C:\Users\*\AppData\Roaming\Microsoft\Windows\svchost32.exe</td><td>CS beacon persistence location</td><td style="color:var(--green)">High</td></tr>
+    <tr><td>Scheduled Task</td><td style="font-family:monospace;font-size:12px">Microsoft\Windows\WinSxS\SystemUpdate32</td><td>CS beacon persistence scheduled task</td><td style="color:var(--green)">High</td></tr>
+    <tr><td>JA3 Hash</td><td style="font-family:monospace;font-size:12px">a0e9f5d64349fb13191bc781f81f42e1</td><td>Cobalt Strike malleable C2 JA3 fingerprint</td><td style="color:var(--yellow)">Medium</td></tr>
+    <tr><td>Mutex</td><td style="font-family:monospace;font-size:12px">Global\{f0bb6a1b-c48a-4e12-a9f3-6b5d7e89a123}</td><td>LockBit 3.0 process mutex</td><td style="color:var(--green)">High</td></tr>
+  </table>
+</div>
+
+<!-- Conclusion -->
+<div class="section" id="conclusion">
+  <div class="section-header">
+    <div class="section-num">9</div>
+    <h2>Conclusions and Recommendations</h2>
+  </div>
+  <div class="conclusion-box">
+    <p style="color:var(--dim); margin-bottom:12px; font-size:13px;">The investigation confirmed a LockBit 3.0 ransomware attack originating from a spearphishing email delivered on April 12, 2026. The threat actor was present in the environment for <strong style="color:var(--red)">1 hour 46 minutes</strong> before ransomware execution, exfiltrating 847,000 customer records and encrypting 4.2 TB of files across three systems.</p>
+    <p style="color:var(--dim); margin-bottom:16px; font-size:13px;">The attack succeeded due to four compounding failures: (1) a Domain Admin using his privileged account on a standard workstation with no EDR, (2) no email sandbox detonation for ISO/container attachments, (3) flat network architecture enabling unrestricted lateral movement, and (4) Wazuh detection not triggering until ransomware was already executing.</p>
+    <table class="coc-table">
+      <tr><th>#</th><th>Recommendation</th><th>Priority</th><th>Timeline</th></tr>
+      <tr><td>1</td><td>Deploy CrowdStrike Falcon to the 108 uncovered endpoints immediately</td><td style="color:var(--red)">Critical</td><td>48 hours</td></tr>
+      <tr><td>2</td><td>Enforce PAW (Privileged Access Workstations) for all Domain Admin accounts</td><td style="color:var(--red)">Critical</td><td>1 week</td></tr>
+      <tr><td>3</td><td>Configure email gateway to sandbox ISO, IMG, VHD, and container file attachments</td><td style="color:var(--red)">Critical</td><td>1 week</td></tr>
+      <tr><td>4</td><td>Implement micro-segmentation — flat network was the primary lateral movement enabler</td><td style="color:var(--orange)">High</td><td>60 days</td></tr>
+      <tr><td>5</td><td>Deploy Wazuh detection rule for vssadmin.exe execution (ransomware pre-indicator)</td><td style="color:var(--orange)">High</td><td>1 week</td></tr>
+      <tr><td>6</td><td>Implement daily offsite backup testing and verify recovery time for 4.2 TB data sets</td><td style="color:var(--orange)">High</td><td>30 days</td></tr>
+      <tr><td>7</td><td>Notify affected customers and regulatory authorities (GDPR 72hr, PCI DSS card brands)</td><td style="color:var(--red)">Critical</td><td>Immediate</td></tr>
+    </table>
+  </div>
+</div>
+
+<!-- Appendix -->
+<div class="section" id="appendix">
+  <div class="section-header">
+    <div class="section-num">10</div>
+    <h2>Appendix: Key Forensic Commands Used</h2>
+  </div>
+  <div class="info-box">
+    <span style="color:var(--blue); font-size:12px; font-weight:600; display:block; margin-bottom:8px;">Volatility 3 Commands</span>
+    <div style="font-family:monospace; font-size:11px; color:var(--green); background:var(--bg); padding:12px; border-radius:4px; margin-bottom:8px;">
+      # List all running processes<br>
+      vol -f WS01.mem windows.pslist.PsList<br><br>
+      # Find injected code (Cobalt Strike detection)<br>
+      vol -f WS01.mem windows.malfind.Malfind<br><br>
+      # Extract network connections<br>
+      vol -f WS01.mem windows.netstat.NetStat<br><br>
+      # Dump suspicious process memory<br>
+      vol -f WS01.mem windows.memmap.MemMap --pid 4847 --dump<br><br>
+      # Recover command history<br>
+      vol -f WS01.mem windows.cmdline.CmdLine<br><br>
+      # List loaded DLLs for a process<br>
+      vol -f WS01.mem windows.dlllist.DllList --pid 4847
+    </div>
+    <span style="color:var(--blue); font-size:12px; font-weight:600; display:block; margin-bottom:8px;">Autopsy Key Queries</span>
+    <div style="font-family:monospace; font-size:11px; color:var(--green); background:var(--bg); padding:12px; border-radius:4px; margin-bottom:8px;">
+      # Timeline analysis: filter 09:00-11:30 UTC on April 12<br>
+      # Keyword search: "lockbit", "svchost32", "vssadmin", "psexec"<br>
+      # Hash match against VirusTotal known-bad list<br>
+      # Web artifacts: browser history, downloads<br>
+      # Email artifacts: Outlook PST extraction
+    </div>
+    <span style="color:var(--blue); font-size:12px; font-weight:600; display:block; margin-bottom:8px;">Eric Zimmerman Tools</span>
+    <div style="font-family:monospace; font-size:11px; color:var(--green); background:var(--bg); padding:12px; border-radius:4px;">
+      # Parse $MFT for deleted file recovery<br>
+      MFTECmd.exe -f "C:\Evidence\E-003\$MFT" --csv C:\Output\<br><br>
+      # Parse prefetch files for execution history<br>
+      PECmd.exe -d "C:\Evidence\E-001\Windows\Prefetch" --csv C:\Output\<br><br>
+      # Parse Windows Event Logs<br>
+      EvtxECmd.exe -d "C:\Evidence\E-002\Windows\System32\winevt\Logs" --csv C:\Output\<br><br>
+      # YARA scan for LockBit signatures<br>
+      yara lockbit3_rules.yar "C:\Evidence\E-003\suspicious_files\"
+    </div>
+  </div>
+</div>
+
+<div class="footer">
+  <span>CASE-2026-0042 | Brian Pascal, Digital Forensics Examiner | Acme Corporation</span>
+  <span>Classification: TLP:AMBER | Do Not Distribute</span>
+</div>
+
+</div>
+</body>
+</html>
